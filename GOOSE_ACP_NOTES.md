@@ -1,0 +1,13 @@
+# Результат проверки Goose 1.64.0
+
+Воспроизведено на официальном Linux x86_64 CLI из релиза v1.64.0, с локальным имитатором Ollama и тестовым MCP. Используем goose acp, stdin/stdout NDJSON. Запускаем с отдельными HOME, cwd, абсолютным GOOSE_PATH_ROOT и config/config.yaml с extensions: {}, GOOSE_PROVIDER=ollama, GOOSE_MODEL=<подтверждённая локальная>, OLLAMA_HOST=http://127.0.0.1:11434, GOOSE_DISABLE_KEYRING=1, GOOSE_MODE=approve, GOOSE_TELEMETRY_ENABLED=false. Для Windows надо проверить процесс отдельно. Хранилище, автозапуск, подписки и облачные ключи пользователя процессу не выдаём.
+
+session/new должен передавать эти поля (для примера адрес с заменителями)
+```json
+{"cwd":"<temporary absolute path>","mcpServers":[],"_meta":{"sessionTitle":"Железяка","enabledExtensions":[{"type":"mcp","server":{"type":"http","name":"zhelezyaka","url":"http://127.0.0.1:<port>/<random>","headers":[]}}]}}
+```
+Для чата без инструментов ставим enabledExtensions: []. При наличии этого поля обычный mcpServers игнорируется. Если вообще опустить enabledExtensions, Goose предложит модели shell, write, edit, управление расширениями и другие инструменты по умолчанию, даже с extensions: {}. Убирать это поле нельзя. sessionTitle предотвращает ненужный второй запрос к модели для автозаголовка. При пустых расширениях Goose всё ещё объявляет load_skill, таким вызовам отказываем. Проверяем currentModeId=approve и версию перед отправкой данных. См. [выбор расширений](https://github.com/aaif-goose/goose/blob/v1.64.0/crates/goose/src/acp/server.rs) и [создание сессии](https://github.com/aaif-goose/goose/blob/v1.64.0/crates/goose/src/acp/server/new_session.rs).
+
+На API Ollama используется /v1/chat/completions, поток SSE. В тесте имя инструмента для модели zhelezyaka__calculator, ACP session/request_permission.params.toolCall.title равен «zhelezyaka: calculator», rawInput содержит expression. Для строго известного собственного MCP разрешается только allow_once на передачу вызова в Железяку, затем личные разрешения пользователя повторно проверяются в runTool перед выполнением. Неизвестные вызовы, команды ОС, load_skill, отсутствие разрешений и любые другие серверы отклоняем. Данные не авторизуют действия. Нельзя полагаться только на title. Обязательно ограничить перечень на самом сервере и в клиенте и исключить произвольные расширения.
+
+Для запуска инструментов MCP Goose сначала присылает server/discover, затем при необходимости initialize и tools/list. Не выдавать адрес, одноразовый путь и stderr в ответах UI или логах. Путь одноразовый на время запроса. Для отказа и остановки не повторять действие в другом движке.

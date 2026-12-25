@@ -1,0 +1,12 @@
+# builds
+/botti
+/botti.exe
+/*.exe
+/Zhelezyaka*
+# local notes and test leftovers
+/UI_REVIEW.md
+/UX_PLAN.md
+/tests/td-*/
+/tests/ws*-*/
+/tests/app
+node_modules/
